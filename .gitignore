@@ -16,3 +16,4 @@ credentials*
 assets/characters/*/sprites/*.png
 assets/characters/*/sprites/manifest.json
 !assets/characters/*/sprites/.gitkeep
+output/
