@@ -9,6 +9,10 @@ HarnessPet 是一个 Windows 优先的轻量 Electron 桌宠。它使用透明�
 
 Kanban mode 不是 Live2D：它没有骨骼、模型或连续嘴型动画，只使用保持相同构图和对齐的静态立绘切换表情。两种模式复用同一套 Harness runtime、安全 IPC、session、气泡、输入框、拖动与透明区域鼠标穿透机制。
 
+## 数据存储与隐私
+
+角色选择保存在渲染进程的 `localStorage`。对话通过本机 Harness 交给配置的模型服务处理。会话记录和凭据由 Harness 管理，桌宠不保存凭据。输入消息前请确认所用服务和工作区适合处理这些内容。
+
 ## 环境依赖
 
 - Windows 10/11
@@ -27,7 +31,7 @@ HarnessPet 通过 SDK 官方 `patches` 参数加载 `config/harness-pet.cordis.y
 
 Electron main 中的 `process.execPath` 指向 `electron.exe`，而当前 SDK 用 `process.execPath` 生成 runtime launch spec。为避免 Electron 可执行文件与 plain Node 的启动语义差异，`HarnessBridge` 使用系统 Node 启动上述本地 worker；credential 和 `~/.dsh` 仍由官方 SDK/官方机制读取，Renderer 无法访问这些环境变量。
 
-## 开发启动
+## 安装与运行
 
 ```powershell
 pnpm install
@@ -60,13 +64,18 @@ HarnessPet.exe --mode=kanban
 
 Chibi mode 的 Tray 角色子菜单从共享 character registry 生成。切换会立即替换视觉素材、记住选择并创建新的 Harness session，但不会重启 Electron 或 Harness runtime；未发送的输入内容会保留。请求运行期间 Tray 角色子菜单和新对话会暂时禁用。Tray 还可暂停或恢复随机移动，暂停不影响手动拖动。Kanban mode 固定使用 `qwen-purple`，因此 Tray 不显示角色与移动菜单。Renderer 不再常驻显示角色 selector；`New conversation` 保持当前角色不变并生成新的 session id。两种新 session 都会在下一条真实用户消息中重新引导当前角色 persona，之后的连续提问只发送原始用户输入。
 
-## 检查与验证
+## 构建与验证
 
 ```powershell
 pnpm process:sprites
 pnpm typecheck
 pnpm test
 pnpm build
+```
+
+### 可选的真实会话测试
+
+```powershell
 pnpm harness:smoke
 ```
 
@@ -138,7 +147,7 @@ Renderer 通过 Vite `import.meta.glob` 构建静态 sprite registry，不读取
 - 本项目按“现状”提供，不对适销性、特定用途适用性、准确性、稳定性、持续可用性或不侵权作任何明示或默示保证。在适用法律允许的最大范围内，项目维护者与代码贡献者不对因使用或无法使用本项目产生的直接或间接损失承担责任。本说明不构成法律意见。
 - 如你是相关权利人，认为仓库中的署名、素材或使用方式需要更正或移除，请通过本仓库的 Issue 或维护者公开联系方式提出；维护者会在核实后及时处理。
 
-## 目录结构
+## 技术架构与目录结构
 
 ```text
 assets/
