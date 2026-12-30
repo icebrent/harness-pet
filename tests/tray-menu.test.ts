@@ -8,6 +8,7 @@ function actions() {
     newConversation: vi.fn(),
     selectCharacter: vi.fn(),
     toggleMovement: vi.fn(),
+    importPack: vi.fn(),
     quit: vi.fn(),
   }
 }

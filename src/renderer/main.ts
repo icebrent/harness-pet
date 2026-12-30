@@ -55,10 +55,11 @@ let dragStartWindowY = 0
 let passthrough = true
 
 async function loadSprites(): Promise<void> {
+  const frames = await window.harnessPet.getFrames()
   if (displayMode === 'kanban') {
     await Promise.all(KANBAN_EXPRESSION_NAMES.map(async (name) => {
       const image = new Image()
-      image.src = kanbanCharacter.expressions[name]
+      image.src = frames[kanbanCharacter.expressions[name]]!
       await image.decode()
       kanbanExpressions.set(name, image)
     }))
@@ -71,7 +72,7 @@ async function loadSprites(): Promise<void> {
     const characterSprites = new Map<SpriteName, HTMLImageElement>()
     await Promise.all(SPRITE_NAMES.map(async (name) => {
       const image = new Image()
-      image.src = character.sprites[name]
+      image.src = frames[character.sprites[name]]!
       await image.decode()
       characterSprites.set(name, image)
     }))

@@ -2,23 +2,22 @@
   "name": "harness-pet",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "A lightweight Windows desktop pet powered by DeepSeek Harness.",
   "type": "module",
   "main": "out/main/main.js",
   "scripts": {
     "process:sprites": "tsx scripts/process-sprites.ts",
-    "predev": "pnpm process:sprites",
     "dev": "electron-vite dev --",
-    "build": "pnpm process:sprites && electron-vite build",
+    "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "pretypecheck": "pnpm process:sprites",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "pretest": "pnpm process:sprites",
     "test": "vitest run",
+    "verify:sdk": "node scripts/verify-sdk.mjs",
     "harness:smoke": "tsx scripts/harness-smoke.ts"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-sdk-client": "link:../deepseek-harness/packages/sdk/client"
+    "@deepseek-ai/dsh-sdk-client": "0.3.0-alpha.1"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
@@ -30,8 +29,15 @@
     "vite": "^7.0.0",
     "vitest": "^3.2.0"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.22.3",
+      "onFail": "download"
+    }
+  },
   "engines": {
-    "node": ">=22.19.0"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "packageManager": "pnpm@11.21.0"
 }

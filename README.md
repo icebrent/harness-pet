@@ -1,5 +1,7 @@
 # HarnessPet
 
+[MIT 许可证](LICENSE) 适用于项目自有代码和原创几何示例。画师素材与旧托盘图标除外，详见[许可证与素材边界](#许可证与素材边界)和[第三方声明](THIRD_PARTY_NOTICES.md)。
+
 HarnessPet 是一个 Windows 优先的轻量 Electron 桌宠。它使用透明、无边框、置顶且不占用 taskbar 的窗口展示角色；用户点击角色或按 `Ctrl+Shift+Space` 唤出输入框，消息通过官方 DeepSeek Harness TypeScript SDK 发送给本机 Harness runtime，最终回答显示为角色头顶气泡。Windows notification area 中的 Tray 提供找回桌宠、新对话、角色切换、移动暂停与退出等低频控制。
 
 当前版本实现桌宠与 Harness 连续对话的核心体验，并提供两种启动时确定的显示模式；不包含数据库、账号、Web 服务或自建 Agent loop。
@@ -16,25 +18,24 @@ Kanban mode 不是 Live2D：它没有骨骼、模型或连续嘴型动画，只�
 ## 环境依赖
 
 - Windows 10/11
-- Node.js `>=22.19.0`
-- pnpm 11
-- 本机 Harness 源码位于同级目录 `../deepseek-harness`
-- Harness 已按官方方式配置 provider credential；应用继承当前进程环境与默认 `~/.dsh` 配置，不保存或渲染 secret
+- pnpm 11.21.0。通过 pnpm 运行脚本时，项目使用 `devEngines.runtime` 固定的 Node.js 24.22.3，首次安装需要下载运行时，不替换全局 Node。直接运行 worker 时，系统 Node 必须满足 DSH 的 `^24.22.3 || >=26.13.1`。
+- 正常对话需按 Harness 官方方式配置模型服务凭据。安装、构建、单元测试与下方的 SDK 初始化检查均不需要模型凭据。
 
-当前项目通过只读 `link:../deepseek-harness/packages/sdk/client` 使用本机 `@deepseek-ai/dsh-sdk-client`。一个由 Electron main 管理的极薄 plain-Node worker 持有 SDK；SDK 自行启动 `dsh --profile sdk` 子进程并通过 stdio JSON-RPC 通信。main 与 worker 之间只传 prompt、session id 和 final response，Renderer 仍只接触安全 IPC。开发或测试 HarnessPet 不会修改 Harness 仓库。
+使用 npm 发布的 `@deepseek-ai/dsh-sdk-client@0.3.0-alpha.1`，由 pnpm 锁定匹配的 `@deepseek-ai/dsh` 运行时与同伴依赖。无需克隆相邻的 Harness 源码仓库，也无需全局安装 dsh。Electron 主进程管理独立 Node worker，SDK 启动 `dsh --profile sdk`，通过 stdio JSON-RPC 通信。渲染进程仅使用受限 IPC。
 
-Harness runtime 与 SDK 会话固定使用独立工作区 `../harness-pet-workspace`，应用启动和 `harness:smoke` 检查会在目录不存在时自动创建它。worker 进程目录与 SDK 初始化的 `cwd` 使用同一路径，避免日常桌宠对话把 HarnessPet 源码目录当作工作区。
+新安装默认使用用户目录下的 `.harness-pet/workspace`。如果项目同级已有 `harness-pet-workspace`，沿用该目录，不移动原有文件。应用和真实会话测试使用同一工作区。请确认目录可信并且可写。
 
 HarnessPet 通过 SDK 官方 `patches` 参数加载 `config/harness-pet.cordis.yml`，在保留 `sdk` profile、JSON-RPC server 与原有 coding-agent 身份的基础上追加中性的 HarnessPet base persona。该 patch 只由 HarnessPet runtime 加载，不修改 Harness 仓库，也不影响 Web UI agent presets；base persona 修改需要重启应用后生效。具体 character persona 集中定义在 `src/shared/characters.ts`，由每个新 session 的第一条真实用户消息一次性引导，不会单独调用模型或每轮重复注入。
 
-本机源码 runtime 在 Windows 冷启动时可能超过 SDK 默认的 10 秒 initialize 上限，因此 HarnessPet 将 initialize 上限设为 60 秒；该设置不改变单轮模型执行语义。
+Harness runtime 在 Windows 冷启动时可能超过 SDK 默认的 10 秒 initialize 上限，因此 HarnessPet 将 initialize 上限设为 60 秒；该设置不改变单轮模型执行语义。
 
-Electron main 中的 `process.execPath` 指向 `electron.exe`，而当前 SDK 用 `process.execPath` 生成 runtime launch spec。为避免 Electron 可执行文件与 plain Node 的启动语义差异，`HarnessBridge` 使用系统 Node 启动上述本地 worker；credential 和 `~/.dsh` 仍由官方 SDK/官方机制读取，Renderer 无法访问这些环境变量。
+Electron main 中的 `process.execPath` 指向 `electron.exe`，而当前 SDK 用 `process.execPath` 生成 runtime launch spec。为避免 Electron 可执行文件与 plain Node 的启动语义差异，`HarnessBridge` 使用 PATH 中的 Node 启动上述本地 worker，pnpm 脚本优先使用项目运行时；credential 和 `~/.dsh` 仍由官方 SDK/官方机制读取，Renderer 无法访问这些环境变量。
 
 ## 安装与运行
 
 ```powershell
-pnpm install
+pnpm install --frozen-lockfile
+pnpm verify:sdk
 pnpm dev
 ```
 
@@ -60,18 +61,21 @@ HarnessPet.exe --mode=kanban
 
 未知或非法 `--mode` 会输出一条简短 warning 并安全回退到 `chibi`。mode 只在 Electron main 启动时解析，运行过程中不切换。
 
-`pnpm dev` 会先重复执行素材处理脚本，再启动 Electron。点击角色可打开输入框；拖动角色可移动窗口；`Ctrl+Shift+Space` 会先从当前鼠标所在显示器找回桌宠，再打开输入框。Tray 左键只找回并置顶桌宠，若窗口仍在任一显示器的 `workArea` 内则保留用户拖放的位置；off-screen 时才移动到鼠标所在显示器右下方且避开 taskbar。
+`pnpm dev` 启动 Electron，启动时加载本地角色包。点击角色可打开输入框；拖动角色可移动窗口；`Ctrl+Shift+Space` 会先从当前鼠标所在显示器找回桌宠，再打开输入框。Tray 左键只找回并置顶桌宠，若窗口仍在任一显示器的 `workArea` 内则保留用户拖放的位置；off-screen 时才移动到鼠标所在显示器右下方且避开 taskbar。
 
 Chibi mode 的 Tray 角色子菜单从共享 character registry 生成。切换会立即替换视觉素材、记住选择并创建新的 Harness session，但不会重启 Electron 或 Harness runtime；未发送的输入内容会保留。请求运行期间 Tray 角色子菜单和新对话会暂时禁用。Tray 还可暂停或恢复随机移动，暂停不影响手动拖动。Kanban mode 固定使用 `qwen-purple`，因此 Tray 不显示角色与移动菜单。Renderer 不再常驻显示角色 selector；`New conversation` 保持当前角色不变并生成新的 session id。两种新 session 都会在下一条真实用户消息中重新引导当前角色 persona，之后的连续提问只发送原始用户输入。
 
 ## 构建与验证
 
 ```powershell
-pnpm process:sprites
 pnpm typecheck
 pnpm test
 pnpm build
 ```
+
+### SDK 初始化检查
+
+`pnpm verify:sdk` 检查实际 Node 版本、SDK 和运行时版本及解析位置。它在临时工作区内使用隔离的用户配置、加载项目 persona 补丁，执行初始化握手后关闭进程，不发送模型消息。此检查不验证模型凭据或真实对话。依赖升级时同步复核 Node 要求、锁文件和 `pnpm-workspace.yaml` 中允许执行安装脚本的版本。
 
 ### 可选的真实会话测试
 
@@ -81,7 +85,17 @@ pnpm harness:smoke
 
 `harness:smoke` 会真实启动本机 Harness runtime，连续发送两次最小请求，并检查两次调用是否复用 session。它可能产生正常的 Harness 本地 session 记录，但不会读取或打印 credential。
 
-## 素材处理
+## 外部角色包
+
+托盘选择“导入角色包…”，选中以角色 ID 命名的目录，确认后重启。可分别替换 Chibi 的 `deepseek-blue`、`claude-orange`、`gpt-white` 和 Kanban 的 `qwen-purple`。仅更换外观，名称、人格、权限和会话规则由程序控制。新增身份仍需在代码中注册。
+
+每个目录内放 `sprites/manifest.json` 及同目录的 PNG。Chibi 需要下方九个状态，Kanban 需要 idle、happy、think、talk、error、rest。清单包含数字 `version: 1`、`characterId`、`displayMode`（chibi 或 kanban）、`canvas`（width、height）、`anchor`（画布内的 x、y）和 `states`。每个状态使用同名文件，例如 `"idle": {"file": "idle.png"}`。所有帧须事先对齐、同尺寸、静态 PNG，单边最多 2048 像素，整包最多 1000 万像素，单帧最多 4 MiB，总计最多 12 MiB。兼容现有无版本清单及省略模式的 Chibi。请只导入可信来源的文件。
+
+导入只写入规范化的清单和所需图片到 Electron 用户数据目录的 `characters/<id>/sprites`，旧包留在同级 `.import-*-previous` 目录。恢复时退出应用，另存当前包后将备份目录改回对应 ID。直接指定 `HARNESS_PET_CHARACTERS_DIR` 时使用包含各 ID 目录的本地绝对路径。
+
+启动时逐角色优先使用已导入包，其次是环境变量目录。源码运行还会依次尝试项目同级的 `harness-pet-private/characters` 和项目内的 `assets/characters`。无有效包时显示项目自制的几何示例，保留选择。源码运行的托盘优先使用同级私人库的 `tray-icon.png`，其次是旧图标，最后使用内置几何图标。安装、开发、测试和构建均无需生成画师素材。仅在已有生成文件时运行旧素材的对齐测试。
+
+## 素材处理（可选，旧素材工作流）
 
 每个角色是一个独立的 character pack，原始九宫格固定放在 `assets/characters/<character-id>/source/poses.png`。九宫格状态顺序为：
 
@@ -118,14 +132,14 @@ talk   error   rest
 
 处理脚本保持每格缩放为 `1`，按人物主连通域的脚底中心将整格平移到共享 anchor，输出到 `assets/characters/qwen-purple/sprites/`。这样不会对各状态单独缩放，也不会修改 `source/original.png` 或 `source/expressions.png`。当前状态映射为 `idle → idle`、`thinking → think`、`answer → talk`、`error → error`；长时间无操作时可短暂显示 `rest`。Kanban mode 不使用 walk、back 或 Chibi sleep。
 
-### 加入新角色
+### 开发时注册新角色
 
 1. 新建 `assets/characters/<stable-english-id>/source/poses.png`；仅在确有参考图时增加 `reference/`。
 2. 在 `scripts/process-sprites.ts` 的角色清单中添加 id 和显示名。
 3. 在 `src/shared/characters.ts` 注册相同 id、显示名和 persona；renderer registry 会据此装配对应 sprite 集合。
 4. 在 `tests/sprites.test.ts` 增加该 id，然后运行 `pnpm process:sprites`、`pnpm typecheck`、`pnpm test` 和 `pnpm build`。
 
-Renderer 通过 Vite `import.meta.glob` 构建静态 sprite registry，不读取 Node `fs`。共享层只提供 character id、显示名与 persona，不包含 Electron/Node 依赖或视觉资源。选择结果保存在 renderer 的 `localStorage`，启动时通过安全 IPC 同步给 `HarnessBridge`；保存的 id 失效时两侧都回退到 `deepseek-blue`。切换只替换当前 `SpriteName` 对应的图片，因此视觉状态原位延续，同时 `HarnessBridge` 创建全新 session 并重置 persona bootstrap。
+主进程校验当前模式的整套图片，Renderer 通过 IPC 获取图片数据，不接收磁盘路径，也不读取 Node `fs`。共享层只提供 character id、显示名与 persona，不包含 Electron/Node 依赖或视觉资源。选择结果保存在 renderer 的 `localStorage`，启动时通过安全 IPC 同步给 `HarnessBridge`；保存的 id 失效时两侧都回退到 `deepseek-blue`。切换只替换当前 `SpriteName` 对应的图片，因此视觉状态原位延续，同时 `HarnessBridge` 创建全新 session 并重置 persona bootstrap。
 
 ## 角色素材署名
 
@@ -136,11 +150,15 @@ Renderer 通过 Vite `import.meta.glob` 构建静态 sprite registry，不读取
 
 仓库当前未记录两位画师与各 character pack 的逐一对应关系，因此此处仅列出已知画师署名，不对具体角色归属作未经确认的推断。
 
-## 使用范围与免责声明
+## 许可证与素材边界
 
-- 本项目仅供个人学习、研究、技术交流和非商业用途使用，不得用于商业销售、付费服务、广告营销、商业宣传或其他营利活动。
-- 项目代码与角色视觉素材是不同的权利对象。除非相应权利人另有明确授权，本仓库的公开可访问性不代表角色形象、美术素材、名称或其他第三方内容已被授予复制、修改、再发布、再许可、售卖、商品化或用于模型训练的权利。
-- 请勿单独提取、重新打包、转载或分发仓库中的角色原图、参考图、sprite 或其衍生素材。任何超出个人非商业使用范围的用途，均应事先取得相应画师及其他权利人的明确许可。
+- Copyright (c) 2026 icebrent。项目作者有权许可的源码、脚本、测试、配置及配套文档采用 [MIT](LICENSE)，包括自写的角色切换逻辑和 persona 文本。允许商业使用、修改和再分发，复制软件或其实质性部分时须保留版权和许可声明。
+- `src/main/sample-frame.ts` 生成的 Chibi 和 Kanban 几何示例，以及 `src/main/main.ts` 中 `trayIcon()` 生成的通用几何图标及其输出，同样采用 MIT。加载外部图片的代码不会改变图片授权。
+- [私人素材](assets/README.md)不适用 MIT。包括 `assets/characters/`、`assets/tray-icon.png`、参考图、精灵帧、表情差分、外部角色包、含这些形象的截图与衍生文件。相关权利归各自权利人。未确认授权前请勿复制、改编、再分发、商用或用于训练。项目不授予第三方角色形象、设定、名称或商标的使用权。
+- 第三方软件、转载的许可文本与通知按各自条款处理，详见[第三方声明](THIRD_PARTY_NOTICES.md)。`package.json` 中的 `private: true` 用于防止误发 npm。
+
+## 使用说明与免责声明
+
 - `DeepSeek`、`Claude`、`GPT` 及相关名称、商标和产品归各自权利人所有。本项目中的角色名称仅用于区分 HarnessPet 角色形象，不代表相关公司对本项目的授权、认可、赞助或合作，也不表示角色实际连接对应公司的模型或服务。
 - 本项目依赖 DeepSeek Harness、相关 SDK、模型 provider 及其他第三方软件或服务。使用者应自行遵守各第三方的许可证、服务条款、隐私政策、费用规则和所在地适用法律法规。
 - AI 输出可能包含错误、不完整或不适当的信息，不构成医疗、法律、财务或其他专业建议。使用者应自行核验输出并对使用结果、工具调用以及由此产生的数据、费用或损失负责。
@@ -189,4 +207,4 @@ tests/
 - Character 同时提供 visual skin 和轻量 conversational persona。`HarnessBridge` 保存当前 character、session id 与 bootstrap 状态；换角色会换 skin 并创建新 session，手动新对话则保持角色。两者都不重建单例 Harness runtime，也不会中断正在运行的请求。
 - 回答气泡提供 `Reply` 和 `Dismiss`；继续提问复用当前 Harness session。长回答在内缩区域滚动，阅读时暂停自动收起计时。
 - 透明区域通过 Windows 的 `setIgnoreMouseEvents(..., { forward: true })` 和逐像素 alpha 命中动态穿透。输入框、气泡及角色实像区域保持可交互。
-- 第一阶段面向开发运行；正式安装包需要另行确定 Harness runtime 的分发/发现策略。
+- 已支持从源码独立安装 SDK 和构建。正式安装包仍需验证独立 Node、worker、配置和运行时依赖的打包及发现。

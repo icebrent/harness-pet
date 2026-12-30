@@ -21,6 +21,7 @@ export interface DragStart {
 }
 
 export interface HarnessPetApi {
+  getFrames(): Promise<Record<string, string>>
   getDisplayMode(): Promise<DisplayMode>
   ask(prompt: string): Promise<HarnessAnswer>
   newConversation(): Promise<HarnessStatus>

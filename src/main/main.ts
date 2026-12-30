@@ -1,6 +1,7 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, Tray } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, screen, Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { installPack, loadFrames } from './character-packs.js'
+import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { HarnessBridge } from './harness-bridge.js'
 import { HARNESS_WORKSPACE_PATH } from './harness-config.js'
@@ -77,7 +78,49 @@ function createPetWindow(): BrowserWindow {
   return window
 }
 
+function decodeFrame(bytes: Buffer, width: number, height: number) {
+  const image = nativeImage.createFromBuffer(bytes)
+  const size = image.getSize()
+  return !image.isEmpty() && size.width === width && size.height === height
+}
+
+function installedRoot() {
+  return join(app.getPath('userData'), 'characters')
+}
+
+async function importCharacterPack() {
+  const { canceled, filePaths } = await dialog.showOpenDialog({
+    title: '选择角色 ID 目录（内含 sprites）', properties: ['openDirectory'],
+  })
+  const folder = filePaths[0]
+  if (canceled || !folder) return
+  const id = basename(folder)
+  try {
+    if (!isCharacterId(id)) throw Error('Unknown character')
+    const choice = await dialog.showMessageBox({
+      message: '导入 ' + id + ' 的图片？已有导入包将备份，重启后生效。',
+      buttons: ['导入', '取消'], defaultId: 1, cancelId: 1,
+    })
+    if (choice.response !== 0) return
+    installPack(folder, installedRoot(), id, decodeFrame)
+    await dialog.showMessageBox({ message: '导入成功。请重启 HarnessPet 加载图片。' })
+  } catch {
+    dialog.showErrorBox('角色包导入失败', '请检查目录名称、清单、PNG 和写入权限。')
+  }
+}
+
 function registerIpc(): void {
+  const roots = [installedRoot()]
+  if (process.env.HARNESS_PET_CHARACTERS_DIR) roots.push(process.env.HARNESS_PET_CHARACTERS_DIR)
+  if (!app.isPackaged) {
+    roots.push(join(app.getAppPath(), '..', 'harness-pet-private', 'characters'),
+      join(app.getAppPath(), 'assets', 'characters'))
+  }
+  const frames = loadFrames(DISPLAY_MODE, roots, decodeFrame)
+  ipcMain.handle('app:get-frames', event => {
+    if (event.senderFrame !== petWindow?.webContents.mainFrame) throw Error('Invalid frame')
+    return frames
+  })
   ipcMain.handle('app:get-display-mode', () => DISPLAY_MODE)
 
   ipcMain.handle('harness:ask', async (_event, prompt: unknown) => {
@@ -203,13 +246,32 @@ function refreshTrayMenu(): void {
         console.error('Unable to switch character from Tray:', error)
       }
     },
+    importPack: () => { void importCharacterPack() },
     toggleMovement: toggleUserMovementPause,
     quit: () => app.quit(),
   })))
 }
 
+function trayIcon() {
+  if (!app.isPackaged) {
+    for (const dir of ['../harness-pet-private', 'assets']) {
+      const image = nativeImage.createFromPath(join(app.getAppPath(), dir, 'tray-icon.png'))
+      if (!image.isEmpty()) return image
+    }
+  }
+  const pixels = Buffer.alloc(32 * 32 * 4)
+  for (let y = 0; y < 32; y++) {
+    for (let x = 0; x < 32; x++) {
+      if (Math.hypot(x - 15.5, y - 15.5) > 15) continue
+      const eye = Math.abs(Math.abs(x - 15.5) - 5) < 2 && y >= 11 && y <= 17
+      pixels.writeUInt32LE(eye ? 0xffffffff : 0xff2574bc, (32 * y + x) * 4)
+    }
+  }
+  return nativeImage.createFromBitmap(pixels, { width: 32, height: 32 })
+}
+
 function createTray(): Tray {
-  const icon = nativeImage.createFromPath(join(app.getAppPath(), 'assets', 'tray-icon.png'))
+  const icon = trayIcon()
   const nextTray = new Tray(icon.resize({ width: 32, height: 32 }))
   nextTray.setToolTip('HarnessPet')
   nextTray.on('click', () => summonPet({ openComposer: false }))

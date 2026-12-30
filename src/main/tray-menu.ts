@@ -14,6 +14,7 @@ export interface TrayMenuActions {
   newConversation(): void
   selectCharacter(characterId: CharacterId): void
   toggleMovement(): void
+  importPack(): void
   quit(): void
 }
 
@@ -60,6 +61,7 @@ export function buildTrayMenuTemplate(
 
   template.push(
     { type: 'separator' },
+    { id: 'import-pack', label: '导入角色包…', enabled: !state.activeRun, click: actions.importPack },
     { id: 'quit', label: '退出 HarnessPet', click: actions.quit },
   )
   return template
