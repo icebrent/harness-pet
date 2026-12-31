@@ -13,7 +13,10 @@ Thumbs.db
 !.env.example
 .credentials*
 credentials*
-assets/characters/*/sprites/*.png
-assets/characters/*/sprites/manifest.json
-!assets/characters/*/sprites/.gitkeep
+# Local character packs, source artwork and derived exports
+/assets/characters/
+/assets/tray-icon.png
+/assets/reference/
+/assets/source/
+/assets/sprites/
 output/

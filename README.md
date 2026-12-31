@@ -67,7 +67,12 @@ Chibi mode 的 Tray 角色子菜单从共享 character registry 生成。切换�
 
 ## 构建与验证
 
+本项目通过 DeepSeek Harness SDK 驱动桌宠。若本机有 `output/codex-pets/`，那是独立的 Codex 桌宠导出目录，构建和运行不依赖它。
+
+`.gitignore` 排除本机角色包、参考图、旧托盘图标与导出物。新克隆可运行 `git config --local core.hooksPath .githooks` 启用提交检查。已有其他钩子时，在原 pre-commit 中调用 `node scripts/check-artwork.mjs` 即可。检查覆盖 Git 索引中的私人路径、常见图片和压缩包，包括强制加入的文件。它无法判断所有衍生内容的来源，提交前仍需检查暂存差异。
+
 ```powershell
+pnpm check:artwork
 pnpm typecheck
 pnpm test
 pnpm build

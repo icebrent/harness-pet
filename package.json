@@ -14,20 +14,21 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "verify:sdk": "node scripts/verify-sdk.mjs",
-    "harness:smoke": "tsx scripts/harness-smoke.ts"
+    "harness:smoke": "tsx scripts/harness-smoke.ts",
+    "check:artwork": "node scripts/check-artwork.mjs"
   },
   "dependencies": {
     "@deepseek-ai/dsh-sdk-client": "0.3.0-alpha.1"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "electron": "^38.0.0",
+    "electron": "^43.10.1",
     "electron-vite": "^4.0.0",
-    "sharp": "^0.34.0",
+    "sharp": "^0.35.6",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",
-    "vite": "^7.0.0",
-    "vitest": "^3.2.0"
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
   },
   "devEngines": {
     "runtime": {
