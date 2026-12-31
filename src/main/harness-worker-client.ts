@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createInterface } from 'node:readline'
+import { WorkerFailure } from './request-error.js'
 import { HARNESS_PROFILE_PATCH_PATH } from './harness-config.js'
 
 interface WorkerRunResult {
@@ -18,7 +19,7 @@ interface WorkerMessage {
   requestId?: string
   sessionId?: string
   finalResponse?: string
-  message?: string
+  code?: unknown
 }
 
 export interface NodeHarnessRuntime {
@@ -47,7 +48,8 @@ class NodeHarnessRuntimeImpl implements NodeHarnessRuntime {
     // Drain stderr so the child can never block. It is intentionally not
     // forwarded to the renderer because provider diagnostics may be sensitive.
     this.child.stderr.resume()
-    this.child.once('error', error => this.failAll(error))
+    this.child.once('error', () => this.failAll(new WorkerFailure('failed')))
+    this.child.stdin.on('error', () => this.failAll(new WorkerFailure('failed')))
     this.child.once('exit', (code, signal) => {
       this.failAll(new Error('Harness worker closed.'))
       if (!this.closed) {
@@ -99,7 +101,7 @@ class NodeHarnessRuntimeImpl implements NodeHarnessRuntime {
     if (message.type === 'result' && message.sessionId !== undefined && message.finalResponse !== undefined) {
       pending.resolve({ sessionId: message.sessionId, finalResponse: message.finalResponse })
     } else {
-      pending.reject(new Error(message.message ?? 'Harness worker request failed.'))
+      pending.reject(new WorkerFailure(message.code))
     }
   }
 

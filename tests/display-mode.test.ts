@@ -20,7 +20,7 @@ describe('display mode', () => {
   it('warns and falls back safely for an unknown mode', () => {
     const warn = vi.fn()
     expect(parseDisplayMode(['electron', 'app', '--mode=live2d'], warn)).toBe('chibi')
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("Unknown display mode 'live2d'"))
+    expect(warn).toHaveBeenCalledWith('Unknown display mode. Falling back to chibi.')
   })
 
   it('only enables random desktop movement in chibi mode', () => {

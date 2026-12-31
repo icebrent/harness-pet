@@ -65,6 +65,8 @@ HarnessPet.exe --mode=kanban
 
 Chibi mode 的 Tray 角色子菜单从共享 character registry 生成。切换会立即替换视觉素材、记住选择并创建新的 Harness session，但不会重启 Electron 或 Harness runtime；未发送的输入内容会保留。请求运行期间 Tray 角色子菜单和新对话会暂时禁用。Tray 还可暂停或恢复随机移动，暂停不影响手动拖动。Kanban mode 固定使用 `qwen-purple`，因此 Tray 不显示角色与移动菜单。Renderer 不再常驻显示角色 selector；`New conversation` 保持当前角色不变并生成新的 session id。两种新 session 都会在下一条真实用户消息中重新引导当前角色 persona，之后的连续提问只发送原始用户输入。
 
+对话请求失败时，工作进程仅传递错误类别，气泡显示固定提示。应用不会把服务商原始异常、完整启动参数或预加载脚本路径写入这些提示或控制台。正常对话回复仍按原文显示。
+
 ## 构建与验证
 
 HarnessPet 通过 DeepSeek Harness SDK 驱动桌宠。Codex Desktop 的自定义桌宠在仓库外单独维护，安装、构建和运行 HarnessPet 均无需这些素材。

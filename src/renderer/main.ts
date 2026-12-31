@@ -1,3 +1,4 @@
+import { requestErrorText } from '../shared/request-error'
 import type { PetState } from '../shared/contracts'
 import { KANBAN_CHARACTER_ID, type DisplayMode } from '../shared/display-mode'
 import {
@@ -329,13 +330,17 @@ composer.addEventListener('submit', async (event) => {
   window.harnessPet.setMotionPaused(true)
   try {
     const answer = await window.harnessPet.ask(prompt)
+    if ('error' in answer) {
+      statusLabel.textContent = 'Request failed'
+      showBubble(requestErrorText(answer.error), true)
+      return
+    }
     promptInput.value = ''
     statusLabel.textContent = 'Ready'
     showBubble(answer.finalResponse)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+  } catch {
     statusLabel.textContent = 'Request failed'
-    showBubble(`Harness error: ${message}`, true)
+    showBubble(requestErrorText('failed'), true)
   } finally {
     setConversationControlsDisabled(false)
     promptInput.disabled = false
@@ -364,8 +369,8 @@ newConversationButton.addEventListener('click', async () => {
     syncMotionPauseAfterConversationReset()
     statusLabel.textContent = 'New conversation started'
     promptInput.focus()
-  } catch (error) {
-    statusLabel.textContent = error instanceof Error ? error.message : 'Unable to start a new conversation'
+  } catch {
+    statusLabel.textContent = 'Unable to start a new conversation'
   } finally {
     setConversationControlsDisabled(false)
   }
@@ -472,7 +477,7 @@ async function initialize(): Promise<void> {
   setConversationControlsDisabled(false)
 }
 
-void initialize().catch((error) => {
-  statusLabel.textContent = error instanceof Error ? error.message : 'Unable to initialize HarnessPet'
+void initialize().catch(() => {
+  statusLabel.textContent = 'Unable to initialize HarnessPet'
   setConversationControlsDisabled(false)
 })

@@ -17,7 +17,7 @@ export function parseDisplayMode(
   if (value === undefined) return DEFAULT_DISPLAY_MODE
   if (DISPLAY_MODES.includes(value as DisplayMode)) return value as DisplayMode
 
-  warn(`Unknown display mode '${value || '(empty)'}'; falling back to chibi.`)
+  warn('Unknown display mode. Falling back to chibi.')
   return DEFAULT_DISPLAY_MODE
 }
 

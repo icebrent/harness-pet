@@ -1,5 +1,6 @@
 import { DeepSeekHarness } from '@deepseek-ai/dsh-sdk-client'
 import { createInterface } from 'node:readline'
+import { providerFailure } from './request-error.js'
 
 interface AskMessage {
   type: 'ask'
@@ -44,7 +45,7 @@ async function handleAsk(message: AskMessage): Promise<void> {
     send({
       type: 'error',
       requestId: message.requestId,
-      message: error instanceof Error ? error.message : String(error),
+      code: providerFailure(error),
     })
   }
 }

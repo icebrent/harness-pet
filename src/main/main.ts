@@ -3,6 +3,8 @@ import { mkdirSync } from 'node:fs'
 import { installPack, loadFrames } from './character-packs.js'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { WorkerFailure } from './request-error.js'
+import type { RequestResult } from '../shared/contracts.js'
 import { HarnessBridge } from './harness-bridge.js'
 import { HARNESS_WORKSPACE_PATH } from './harness-config.js'
 import { DEFAULT_CHARACTER_ID, isCharacterId, type CharacterId } from '../shared/characters.js'
@@ -64,8 +66,8 @@ function createPetWindow(): BrowserWindow {
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   window.setIgnoreMouseEvents(true, { forward: true })
 
-  window.webContents.on('preload-error', (_event, preloadPath, error) => {
-    console.error(`HarnessPet preload failed (${preloadPath}):`, error)
+  window.webContents.on('preload-error', () => {
+    console.error('HarnessPet preload failed.')
   })
   window.once('ready-to-show', () => window.showInactive())
 
@@ -123,13 +125,15 @@ function registerIpc(): void {
   })
   ipcMain.handle('app:get-display-mode', () => DISPLAY_MODE)
 
-  ipcMain.handle('harness:ask', async (_event, prompt: unknown) => {
-    if (typeof prompt !== 'string') throw new TypeError('Prompt must be text.')
-    if (!bridge) throw new Error('Harness is not ready.')
+  ipcMain.handle('harness:ask', async (_event, prompt: unknown): Promise<RequestResult> => {
+    if (typeof prompt !== 'string' || !bridge) return { error: 'failed' }
     const request = bridge.ask(prompt)
     refreshTrayMenu()
     try {
-      return await request
+      const { finalResponse } = await request
+      return { finalResponse }
+    } catch (error) {
+      return { error: error instanceof WorkerFailure ? error.code : 'failed' }
     } finally {
       refreshTrayMenu()
     }
@@ -235,15 +239,15 @@ function refreshTrayMenu(): void {
     newConversation: () => {
       try {
         newConversation(true)
-      } catch (error) {
-        console.error('Unable to start a new conversation from Tray:', error)
+      } catch {
+        console.error('Unable to start a new conversation from Tray.')
       }
     },
     selectCharacter: (characterId: CharacterId) => {
       try {
         selectCharacter(characterId, true)
-      } catch (error) {
-        console.error('Unable to switch character from Tray:', error)
+      } catch {
+        console.error('Unable to switch character from Tray.')
       }
     },
     importPack: () => { void importCharacterPack() },
@@ -345,7 +349,6 @@ async function shutdownHarness(): Promise<void> {
 }
 
 app.whenReady().then(() => {
-  if (!app.isPackaged) console.log(`[HarnessPet] argv: ${JSON.stringify(process.argv)}`)
   console.log(`[HarnessPet] display mode: ${DISPLAY_MODE}`)
   mkdirSync(HARNESS_WORKSPACE_PATH, { recursive: true })
   bridge = new HarnessBridge(
@@ -361,12 +364,15 @@ app.whenReady().then(() => {
   globalShortcut.register('CommandOrControl+Shift+Space', () => {
     summonPet({ openComposer: true })
   })
+}).catch(() => {
+  console.error('Unable to initialize HarnessPet. Check workspace permissions.')
+  app.quit()
 })
 
 app.on('before-quit', (event) => {
   if (shuttingDown) return
   event.preventDefault()
-  void shutdownHarness().finally(() => app.quit())
+  void shutdownHarness().catch(() => console.error('Unable to close Harness.')).finally(() => app.quit())
 })
 
 app.on('will-quit', () => {

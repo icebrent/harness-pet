@@ -8,6 +8,8 @@ export interface HarnessAnswer {
   finalResponse: string
 }
 
+export type RequestResult = { finalResponse: string } | { error: import('./request-error.js').RequestFailure }
+
 export interface HarnessStatus {
   state: PetState
   sessionId: string
@@ -23,7 +25,7 @@ export interface DragStart {
 export interface HarnessPetApi {
   getFrames(): Promise<Record<string, string>>
   getDisplayMode(): Promise<DisplayMode>
-  ask(prompt: string): Promise<HarnessAnswer>
+  ask(prompt: string): Promise<RequestResult>
   newConversation(): Promise<HarnessStatus>
   selectCharacter(characterId: string): Promise<HarnessStatus>
   setMousePassthrough(passthrough: boolean): void
